@@ -4,6 +4,8 @@
   - 여기 있는 것은 모두 "테스트 요소"다. 실제 광고 네트워크를 쓰지 않는다.
   - 체험 규칙은 /AdShh/try/ 경로에만 적용된다(Filters/own/adshh-demo.txt).
   - 결과는 이 페이지 안에서만 계산하며 어디로도 보내지 않는다.
+  - 파일을 받지 못했다고 바로 "차단됨"으로 보지 않는다. 차단 규칙에 걸리지 않는 같은 종류의 대조 파일
+    (fixture/check.js, check.gif)을 함께 받아, 대조 파일도 받지 못하면 "판정 불가"로 표시한다.
 -->
 <html lang="ko">
 <head>
@@ -23,7 +25,7 @@
   <h1 data-en="Try AdShh">AdShh 체험</h1>
   <p data-en="The box and files on this page are test elements that show whether the blockers work. They don't represent results on real sites.">이 페이지의 상자와 파일은 차단기가 동작하는지 보여 주는 <strong>테스트 요소</strong>입니다. 실제 사이트의 차단 결과를 뜻하지 않습니다.</p>
 
-  <div class="demo adshh-demo-ad" id="demo-ad" data-en="Test ad element — if you can see this box, AdShh Ad Blocking is off.">테스트 광고 요소 — 이 상자가 보이면 AdShh의 "광고 차단"이 꺼져 있습니다.</div>
+  <div class="demo adshh-demo-ad" id="demo-ad" data-en="If you can see this box, the test ad element has not been blocked.">이 상자가 보이면 테스트 광고 요소가 차단되지 않은 상태입니다.</div>
 
   <p data-en="This paragraph is regular content. It should always be visible.">이 문단은 일반 콘텐츠입니다. 항상 보여야 합니다.</p>
 
@@ -33,6 +35,8 @@
     <li><span data-en="Block tracker request">추적 요청 차단</span>: <span id="result-tracking">확인 중…</span></li>
   </ul>
 
+  <p id="undetermined" hidden data-en="We couldn't load the comparison files, so we can't tell whether requests were blocked. Check your connection, then reload this page.">비교용 파일을 받지 못해 요청이 차단됐는지 판정할 수 없습니다. 인터넷 연결을 확인한 뒤 이 페이지를 새로 고쳐 주세요.</p>
+
   <h2 data-en="If something got through">통과한 항목이 있다면</h2>
   <ul>
     <li data-en="In Settings &gt; Apps &gt; Safari &gt; Extensions, make sure both AdShh extensions are on.">설정 &gt; 앱 &gt; Safari &gt; 확장 프로그램에서 AdShh 두 항목이 켜져 있는지 확인해 주세요.</li>
@@ -40,7 +44,7 @@
     <li data-en="In the app, choose Settings &gt; Reapply Filters, then reload this page.">앱의 설정에서 "필터 다시 적용"을 누른 뒤 이 페이지를 새로 고쳐 주세요.</li>
   </ul>
 
-  <p class="note" data-en="Other ad blockers can affect these results. If you turned off tracker blocking, it's normal for the tracker request to get through.">다른 광고 차단 앱이 켜져 있으면 결과가 섞일 수 있어요. 추적 차단을 끈 상태라면 추적 요청이 통과하는 것이 정상입니다.</p>
+  <p class="note" data-en="“Blocked” means the comparison files loaded but the test file didn't. Other ad blockers or network filters can cause the same result. If you turned off tracker blocking, it's normal for the tracker request to get through.">"차단됨"은 비교용 파일은 받았는데 테스트 파일만 받지 못했다는 뜻이에요. 다른 광고 차단 앱이나 네트워크 필터 때문에도 같은 결과가 나올 수 있어요. 추적 차단을 끈 상태라면 추적 요청이 통과하는 것이 정상입니다.</p>
 
   <script>
     var trackingLoaded = null;
@@ -55,14 +59,35 @@
   <img src="fixture/pixel.gif" alt="" width="1" height="1"
        onload="trackingLoaded = true" onerror="trackingLoaded = false">
   <script>
-    window.addEventListener("load", function () {
-      function show(id, blocked) {
-        document.getElementById(id).textContent = blocked ? (english ? "✅ Blocked" : "✅ 차단됨") : (english ? "❌ Got through" : "❌ 통과함");
+    // 대조 파일. 주소에 시각을 붙여 저장된 사본이 아니라 지금 실제로 받을 수 있는지 본다.
+    function check(element, path) {
+      return new Promise(function (resolve) {
+        element.onload = function () { resolve(true); };
+        element.onerror = function () { resolve(false); };
+        setTimeout(function () { resolve(false); }, 10000);
+        element.src = path + "?t=" + Date.now();
+        if (element.tagName === "SCRIPT") document.head.appendChild(element);
+      });
+    }
+    var pageLoaded = new Promise(function (resolve) { window.addEventListener("load", resolve); });
+    Promise.all([
+      check(document.createElement("script"), "fixture/check.js"),
+      check(new Image(), "fixture/check.gif"),
+      pageLoaded
+    ]).then(function (checks) {
+      function show(id, text) { document.getElementById(id).textContent = text; }
+      function request(id, loaded, canCompare) {
+        if (loaded) show(id, english ? "❌ Got through" : "❌ 통과함");
+        else if (canCompare) show(id, english ? "✅ Blocked" : "✅ 차단됨");
+        else show(id, english ? "⚠️ Can't tell" : "⚠️ 판정 불가");
       }
-      var demoAd = document.getElementById("demo-ad");
-      show("result-cosmetic", getComputedStyle(demoAd).display === "none");
-      show("result-network", window.adshhDemoAdLoaded !== true);
-      show("result-tracking", trackingLoaded !== true);
+      // 요소 숨김은 파일을 받는 것과 관계없이 이 페이지 안에서 바로 알 수 있다.
+      var hidden = getComputedStyle(document.getElementById("demo-ad")).display === "none";
+      show("result-cosmetic", hidden ? (english ? "✅ Blocked" : "✅ 차단됨") : (english ? "❌ Got through" : "❌ 통과함"));
+      var scriptCheck = checks[0] && window.adshhDemoCheckLoaded === true;
+      request("result-network", window.adshhDemoAdLoaded === true, scriptCheck);
+      request("result-tracking", trackingLoaded === true, checks[1]);
+      document.getElementById("undetermined").hidden = scriptCheck && checks[1];
     });
   </script>
 </body>
