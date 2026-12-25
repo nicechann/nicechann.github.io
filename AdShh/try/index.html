@@ -1,0 +1,69 @@
+<!doctype html>
+<!--
+  AdShh 체험 페이지 (설계서 v2.5 §9.2, §4.1 C7).
+  - 여기 있는 것은 모두 "테스트 요소"다. 실제 광고 네트워크를 쓰지 않는다.
+  - 체험 규칙은 /AdShh/try/ 경로에만 적용된다(Filters/own/adshh-demo.txt).
+  - 결과는 이 페이지 안에서만 계산하며 어디로도 보내지 않는다.
+-->
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>AdShh 체험</title>
+  <style>
+    :root { color-scheme: light dark; font-family: -apple-system, system-ui, sans-serif; }
+    body { margin: 0 auto; max-width: 560px; padding: 24px 16px; line-height: 1.5; }
+    .demo { border: 2px dashed #e5484d; border-radius: 12px; padding: 16px; margin: 16px 0; }
+    ul { padding-left: 0; list-style: none; }
+    li { padding: 8px 0; border-bottom: 1px solid rgba(128, 128, 128, 0.3); }
+    .note { font-size: 0.9em; opacity: 0.75; }
+  </style>
+</head>
+<body>
+  <h1 data-en="Try AdShh">AdShh 체험</h1>
+  <p data-en="The box and files on this page are test elements that show whether the blockers work. They don't represent results on real sites.">이 페이지의 상자와 파일은 차단기가 동작하는지 보여 주는 <strong>테스트 요소</strong>입니다. 실제 사이트의 차단 결과를 뜻하지 않습니다.</p>
+
+  <div class="demo adshh-demo-ad" id="demo-ad" data-en="Test ad element — if you can see this box, AdShh Ad Blocking is off.">테스트 광고 요소 — 이 상자가 보이면 AdShh의 "광고 차단"이 꺼져 있습니다.</div>
+
+  <p data-en="This paragraph is regular content. It should always be visible.">이 문단은 일반 콘텐츠입니다. 항상 보여야 합니다.</p>
+
+  <ul>
+    <li><span data-en="Hide ad element">광고 요소 숨김</span>: <span id="result-cosmetic">확인 중…</span></li>
+    <li><span data-en="Block ad request">광고 요청 차단</span>: <span id="result-network">확인 중…</span></li>
+    <li><span data-en="Block tracker request">추적 요청 차단</span>: <span id="result-tracking">확인 중…</span></li>
+  </ul>
+
+  <h2 data-en="If something got through">통과한 항목이 있다면</h2>
+  <ul>
+    <li data-en="In Settings &gt; Apps &gt; Safari &gt; Extensions, make sure both AdShh extensions are on.">설정 &gt; 앱 &gt; Safari &gt; 확장 프로그램에서 AdShh 두 항목이 켜져 있는지 확인해 주세요.</li>
+    <li data-en="Make sure nicechann.github.io isn't in your allowed sites.">차단 제외 사이트에 nicechann.github.io가 있는지 확인해 주세요.</li>
+    <li data-en="In the app, choose Settings &gt; Reapply Filters, then reload this page.">앱의 설정에서 "필터 다시 적용"을 누른 뒤 이 페이지를 새로 고쳐 주세요.</li>
+  </ul>
+
+  <p class="note" data-en="Other ad blockers can affect these results. If you turned off tracker blocking, it's normal for the tracker request to get through.">다른 광고 차단 앱이 켜져 있으면 결과가 섞일 수 있어요. 추적 차단을 끈 상태라면 추적 요청이 통과하는 것이 정상입니다.</p>
+
+  <script>
+    var trackingLoaded = null;
+    var english = new URLSearchParams(location.search).get("lang") === "en";
+    if (english) {
+      document.documentElement.lang = "en";
+      document.title = "Try AdShh";
+      document.querySelectorAll("[data-en]").forEach(function (element) { element.textContent = element.dataset.en; });
+    }
+  </script>
+  <script src="fixture/ad.js"></script>
+  <img src="fixture/pixel.gif" alt="" width="1" height="1"
+       onload="trackingLoaded = true" onerror="trackingLoaded = false">
+  <script>
+    window.addEventListener("load", function () {
+      function show(id, blocked) {
+        document.getElementById(id).textContent = blocked ? (english ? "✅ Blocked" : "✅ 차단됨") : (english ? "❌ Got through" : "❌ 통과함");
+      }
+      var demoAd = document.getElementById("demo-ad");
+      show("result-cosmetic", getComputedStyle(demoAd).display === "none");
+      show("result-network", window.adshhDemoAdLoaded !== true);
+      show("result-tracking", trackingLoaded !== true);
+    });
+  </script>
+</body>
+</html>
